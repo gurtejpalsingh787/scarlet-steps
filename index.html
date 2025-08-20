@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Scarlet Steps</title>
+  <style>
+    body {
+      margin:0; overflow:hidden; font-family: Arial, sans-serif;
+    }
+    canvas { background:#c8102e; display:block; margin:0 auto; }
+    
+    /* Start Screen */
+    #startScreen {
+      position:fixed; top:0; left:0; right:0; bottom:0;
+      background: linear-gradient(135deg,#c8102e,#000);
+      display:flex; flex-direction:column; justify-content:center; align-items:center;
+      color:white; text-align:center;
+    }
+    #gameTitle {
+      font-size:60px; font-weight:bold; margin-bottom:20px;
+      animation: glow 2s infinite alternate;
+    }
+    #tagline { font-size:20px; margin-bottom:40px; }
+    #startBtn {
+      padding:15px 40px; font-size:24px; font-weight:bold;
+      border:none; border-radius:8px;
+      background:white; color:#c8102e; cursor:pointer;
+      transition:0.3s;
+    }
+    #startBtn:hover { background:#ffd; transform:scale(1.1); }
+    @keyframes glow {
+      from { text-shadow:0 0 10px #fff,0 0 20px #ff0; }
+      to   { text-shadow:0 0 20px #fff,0 0 40px #ff0; }
+    }
+  </style>
+</head>
+<body>
+  <div id="startScreen">
+    <div id="gameTitle">Scarlet Steps</div>
+    <div id="tagline">250 Levels • From Easy to Insane</div>
+    <button id="startBtn">Start Game</button>
+  </div>
+  <canvas id="game" width="480" height="320"></canvas>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    let level = 1, playing = false;
+
+    // Simple procedural level generator (ASCII style)
+    function generateLevel(n) {
+      const rows = 10, cols = 30;
+      let map = [];
+      for(let r=0;r<rows;r++){
+        let row="";
+        for(let c=0;c<cols;c++){
+          if(r===rows-1) row+="#";
+          else if(r===rows-2 && Math.random()<0.1+0.001*n) row+="#";
+          else if(Math.random()<0.02+0.0005*n) row="L"+row.slice(1); 
+          else row+=".";
+        }
+        map.push(row);
+      }
+      map[rows-2] = "S" + map[rows-2].slice(1,cols-2) + "D"; // start + door
+      return map;
+    }
+
+    let L = {};
+    for(let i=1;i<=250;i++){ L[i]=generateLevel(i); }
+
+    // Simple player + physics
+    let player={x:32,y:32,dx:0,dy:0,onGround:false};
+
+    function resetPlayer(){
+      player.x=32; player.y=32; player.dx=0; player.dy=0; player.onGround=false;
+    }
+
+    function drawLevel(lvl){
+      const map=L[lvl];
+      const tile=16;
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      for(let r=0;r<map.length;r++){
+        for(let c=0;c<map[r].length;c++){
+          let ch=map[r][c];
+          if(ch==="#"){ ctx.fillStyle="white"; ctx.fillRect(c*tile,r*tile,tile,tile); }
+          else if(ch==="L"){ ctx.fillStyle="yellow"; ctx.fillRect(c*tile+6,r*tile,4,tile); }
+          else if(ch==="D"){ ctx.fillStyle="green"; ctx.fillRect(c*tile,r*tile,tile,tile); }
+        }
+      }
+      ctx.fillStyle="black"; ctx.fillRect(player.x,player.y,16,16);
+      ctx.fillStyle="white"; ctx.fillText("Level "+lvl,10,20);
+    }
+
+    function update(){
+      if(!playing) return;
+      player.dy+=0.5; // gravity
+      player.x+=player.dx; player.y+=player.dy;
+      if(player.y>canvas.height-32){ resetPlayer(); }
+      // next level check
+      let row=Math.floor(player.y/16), col=Math.floor(player.x/16);
+      if(L[level][row] && L[level][row][col]==="D"){
+        level++; resetPlayer();
+        if(level>250){ alert("Congrats! You beat all levels!"); playing=false; }
+      }
+      drawLevel(level);
+      requestAnimationFrame(update);
+    }
+
+    // Keyboard controls
+    document.addEventListener("keydown",e=>{
+      if(e.key==="ArrowRight") player.dx=2;
+      if(e.key==="ArrowLeft") player.dx=-2;
+      if(e.key===" "||e.key==="ArrowUp"){ if(player.dy===0) player.dy=-8; }
+    });
+    document.addEventListener("keyup",e=>{
+      if(e.key==="ArrowRight"||e.key==="ArrowLeft") player.dx=0;
+    });
+
+    // Start button
+    document.getElementById("startBtn").onclick=()=>{
+      document.getElementById("startScreen").style.display="none";
+      playing=true; resetPlayer(); update();
+    };
+  </script>
+</body>
+</html>
